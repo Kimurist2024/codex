@@ -488,7 +488,7 @@ class CodexClient:
         thread_id: str,
         params: V2ThreadResumeParams | JsonObject | None = None,
     ) -> ThreadResumeResponse:
-        payload = {"threadId": thread_id, **_params_dict(params)}
+        payload = {**_params_dict(params), "threadId": thread_id}
         return self.request("thread/resume", payload, response_model=ThreadResumeResponse)
 
     def thread_list(
@@ -508,7 +508,7 @@ class CodexClient:
         thread_id: str,
         params: V2ThreadForkParams | JsonObject | None = None,
     ) -> ThreadForkResponse:
-        payload = {"threadId": thread_id, **_params_dict(params)}
+        payload = {**_params_dict(params), "threadId": thread_id}
         return self.request("thread/fork", payload, response_model=ThreadForkResponse)
 
     def thread_archive(self, thread_id: str) -> ThreadArchiveResponse:
