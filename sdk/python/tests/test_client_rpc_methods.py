@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import get_type_hints
+from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
 
 from openai_codex._runtime_requirements import CheckoutCapabilities
+from openai_codex.async_client import AsyncCodexClient
 from openai_codex.client import CodexClient, _params_dict
 from openai_codex.errors import CodexError, InvalidParamsError
 from openai_codex.generated.notification_registry import notification_turn_id
@@ -32,6 +35,7 @@ from openai_codex.generated.v2_all import (
     ThreadForkParams,
     ThreadListParams,
     ThreadQueueChangedNotification,
+    ThreadResumeParams,
     ThreadResumeResponse,
     ThreadStartParams,
     ThreadTokenUsageUpdatedNotification,
@@ -313,6 +317,35 @@ def test_new_options_require_fresh_initialize_metadata_after_close(
         client.request("thread/resume", {"excludeTurns": True}, response_model=InitializeResponse)
 
     assert requests == []
+
+
+@pytest.mark.parametrize("params_id", ["target", "other"])
+@pytest.mark.parametrize("typed", [False, True])
+@pytest.mark.parametrize("use_async", [False, True])
+def test_resume_and_fork_use_explicit_thread_id(
+    monkeypatch: pytest.MonkeyPatch, params_id: str, typed: bool, use_async: bool
+) -> None:
+    request = Mock()
+    monkeypatch.setattr(CodexClient, "request", request)
+    raw = {"threadId": params_id, "excludeTurns": False}
+    resume_params = ThreadResumeParams.model_validate(raw) if typed else raw
+    fork_params = ThreadForkParams.model_validate(raw) if typed else raw
+
+    if use_async:
+        async_client = AsyncCodexClient()
+        asyncio.run(async_client.thread_resume("target", resume_params))
+        asyncio.run(async_client.thread_fork("target", fork_params))
+    else:
+        client = CodexClient()
+        client.thread_resume("target", resume_params)
+        client.thread_fork("target", fork_params)
+
+    expected = {"threadId": "target", "excludeTurns": False}
+    assert [call.args for call in request.call_args_list] == [
+        ("thread/resume", expected),
+        ("thread/fork", expected),
+    ]
+    assert raw["threadId"] == params_id
 
 
 def test_generated_params_models_are_snake_case_and_dump_by_alias() -> None:
