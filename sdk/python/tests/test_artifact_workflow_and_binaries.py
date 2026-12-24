@@ -1352,6 +1352,23 @@ def test_explicit_codex_bin_override_takes_priority(tmp_path: Path) -> None:
     assert client_module.resolve_codex_bin(config, ops) == explicit_binary
 
 
+@pytest.mark.parametrize("relative_path", ["./custom-codex", "build/custom-codex"])
+def test_relative_codex_bin_uses_callers_working_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, relative_path: str
+) -> None:
+    from openai_codex import client as client_module
+
+    monkeypatch.chdir(tmp_path)
+    binary = Path.cwd() / relative_path
+    binary.parent.mkdir(exist_ok=True)
+    binary.touch()
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+
+    config = client_module.CodexConfig(codex_bin=relative_path, cwd=str(workspace))
+    assert client_module._resolve_codex_bin(config) == binary
+
+
 def test_missing_runtime_package_requires_explicit_codex_bin() -> None:
     from openai_codex import client as client_module
 
